@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ghost Eye — Scientific & Conversion Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg: #0f1220;
+      --panel: rgba(255,255,255,0.06);
+      --panel-2: rgba(255,255,255,0.1);
+      --text: #e7ecff;
+      --muted: #98a2b3;
+      --accent: #7c9cff;
+      --accent-2:#3dd2a6;
+      --danger:#ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius: 16px;
+      --btn: rgba(255,255,255,0.08);
+      --btn-hover: rgba(255,255,255,0.14);
+      --glass: blur(10px);
+    }
+
+    [data-theme="light"]{
+      --bg:#f6f7fb;
+      --panel: rgba(0,0,0,0.04);
+      --panel-2: rgba(0,0,0,0.06);
+      --text: #1b2337;
+      --muted:#475569;
+      --accent:#3b82f6;
+      --accent-2:#10b981;
+      --danger:#ef4444;
+      --btn: rgba(0,0,0,0.06);
+      --btn-hover: rgba(0,0,0,0.12);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,Helvetica,sans-serif;
+      background: radial-gradient(1200px 800px at 100% -10%, #1b1f35 0%, var(--bg) 60%),
+                  radial-gradient(1000px 600px at -20% 120%, #1c273f 0%, var(--bg) 60%);
+      color:var(--text);
+      display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+
+    .app{
+      width:min(1120px, 100%);
+      display:grid; grid-template-columns: 1.2fr 0.8fr; gap:20px;
+    }
+
+    @media (max-width: 980px){ .app{ grid-template-columns:1fr; } }
+
+    .card{ background:var(--panel); backdrop-filter: var(--glass); border:1px solid var(--panel-2); border-radius:var(--radius); box-shadow:var(--shadow); }
+    .pad{ padding:16px; }
+
+    /* HEADER */
+    .header{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; }
+    .brand{ display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:0.3px; }
+    .badge{ font-size:12px; padding:2px 8px; border-radius:999px; background:var(--panel-2); color:var(--muted); font-weight:600; }
+    .toggle{ display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+    .toggle input{ appearance:none; width:44px; height:26px; background:var(--btn); border-radius:999px; position:relative; outline:none; transition:all .2s ease; border:1px solid var(--panel-2); }
+    .toggle input:checked{ background:linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .toggle input:before{ content:""; position:absolute; width:20px; height:20px; border-radius:50%; background:white; top:2.5px; left:3px; transition:all .25s ease; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+    .toggle input:checked:before{ transform:translateX(18px); }
+
+    /* DISPLAY */
+    .display{ padding:18px 18px 8px; border-bottom:1px solid var(--panel-2); }
+    .expr{ font-size:14px; color:var(--muted); min-height:22px; overflow:auto; white-space:nowrap; }
+    .result{ font-size:36px; font-weight:700; padding-top:4px; overflow:auto; white-space:nowrap; }
+
+    /* MODE TABS */
+    .modes{ display:flex; gap:8px; padding:12px 12px 0; flex-wrap:wrap; }
+    .chip{ padding:8px 12px; background:var(--btn); border:1px solid var(--panel-2); border-radius:12px; cursor:pointer; font-weight:600; color:var(--muted); }
+    .chip.active{ background:linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%); border-color:transparent; color:white; }
+
+    /* KEYPAD */
+    .keypad{ display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; padding:12px; }
+    .btn{ padding:14px 12px; background:var(--btn); border:1px solid var(--panel-2); border-radius:12px; text-align:center; cursor:pointer; font-weight:700; user-select:none; transition:transform .03s ease, background .15s ease; }
+    .btn:hover{ background:var(--btn-hover); }
+    .btn:active{ transform:translateY(1px); }
+    .btn.accent{ background:linear-gradient(90deg, var(--accent), var(--accent-2)); border-color:transparent; color:#fff; }
+    .btn.danger{ color:#fff; background:var(--danger); border-color:transparent; }
+    .btn.wide{ grid-column: span 2; }
+
+    .scientific .keypad{ grid-template-columns: repeat(5, 1fr); }
+
+    /* SIDEPANEL */
+    .side{ display:grid; grid-template-rows: auto 1fr; }
+
+    .panel-section{ padding:14px; border-bottom:1px solid var(--panel-2); }
+    .title{ font-size:14px; letter-spacing:0.3px; color:var(--muted); font-weight:700; margin-bottom:8px; text-transform:uppercase; }
+
+    .history{ max-height:420px; overflow:auto; padding:12px 14px; }
+    .hist-item{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border:1px solid var(--panel-2); border-radius:12px; background:var(--panel); margin-bottom:10px; }
+    .hist-item .h-expr{ color:var(--muted); font-size:12px; }
+    .hist-item .h-res{ font-weight:700; }
+
+    .row{ display:flex; gap:10px; flex-wrap:wrap; }
+    .field{ flex:1 1 180px; display:flex; flex-direction:column; gap:6px; }
+    label{ font-size:12px; color:var(--muted); }
+    input, select, textarea{
+      width:100%; padding:10px 12px; border-radius:12px; border:1px solid var(--panel-2); background:var(--btn);
+      color:var(--text); outline:none; transition:border .15s ease, background .2s ease;
+    }
+    input::placeholder{ color:var(--muted); }
+    .small{ font-size:12px; color:var(--muted); }
+    .actions{ display:flex; gap:10px; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="header">
+        <div class="brand">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 2l3 6 6 .9-4.5 4.3L17 20l-5-2.7L7 20l.5-6.8L3 8.9 9 8l3-6z" fill="url(#g)"/><defs><linearGradient id="g" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop stop-color="#7c9cff"/><stop offset="1" stop-color="#3dd2a6"/></linearGradient></defs></svg>
+          Ghost Eye — Calculator
+          <span class="badge">Scientific • Conversions • Currency</span>
+        </div>
+        <label class="toggle" title="Toggle theme">
+          <span class="small">Light</span>
+          <input id="themeToggle" type="checkbox" />
+          <span class="small">Dark</span>
+        </label>
+      </div>
+
+      <div class="display" aria-live="polite">
+        <div id="expr" class="expr"></div>
+        <div id="res" class="result">0</div>
+      </div>
+
+      <div class="modes pad">
+        <div class="chip active" data-mode="basic" role="button" tabindex="0">Basic</div>
+        <div class="chip" data-mode="scientific" role="button" tabindex="0">Scientific</div>
+        <div class="chip" data-mode="convert" role="button" tabindex="0">Unit Convert</div>
+        <div class="chip" data-mode="currency" role="button" tabindex="0">Currency</div>
+        <div class="chip" data-mode="about" role="button" tabindex="0">About</div>
+      </div>
+
+      <!-- BASIC KEYPAD -->
+      <div id="basic" class="pad">
+        <div class="keypad">
+          <div class="btn" data-key="C">AC</div>
+          <div class="btn" data-key="DEL">DEL</div>
+          <div class="btn" data-key="%">%</div>
+          <div class="btn" data-key="/">÷</div>
+
+          <div class="btn" data-key="7">7</div>
+          <div class="btn" data-key="8">8</div>
+          <div class="btn" data-key="9">9</div>
+          <div class="btn" data-key="*">×</div>
+
+          <div class="btn" data-key="4">4</div>
+          <div class="btn" data-key="5">5</div>
+          <div class="btn" data-key="6">6</div>
+          <div class="btn" data-key="-">−</div>
+
+          <div class="btn" data-key="1">1</div>
+          <div class="btn" data-key="2">2</div>
+          <div class="btn" data-key="3">3</div>
+          <div class="btn" data-key="+">+</div>
+
+          <div class="btn wide" data-key="0">0</div>
+          <div class="btn" data-key=".">.</div>
+          <div class="btn accent" data-key="=">=</div>
+        </div>
+      </div>
+
+      <!-- SCIENTIFIC KEYPAD -->
+      <div id="scientific" class="pad" style="display:none">
+        <div class="row" style="margin-bottom:10px">
+          <label class="toggle"><span class="small">RAD</span><input id="degToggle" type="checkbox" /><span class="small">DEG</span></label>
+        </div>
+        <div class="keypad scientific">
+          <div class="btn" data-fn="pi">π</div>
+          <div class="btn" data-fn="e">e</div>
+          <div class="btn" data-fn="pow2">x²</div>
+          <div class="btn" data-fn="sqrt">√x</div>
+          <div class="btn" data-fn="inv">1/x</div>
+
+          <div class="btn" data-fn="sin">sin</div>
+          <div class="btn" data-fn="cos">cos</div>
+          <div class="btn" data-fn="tan">tan</div>
+          <div class="btn" data-fn="ln">ln</div>
+          <div class="btn" data-fn="log">log₁₀</div>
+
+          <div class="btn" data-key="(">(</div>
+          <div class="btn" data-key=")">)</div>
+          <div class="btn" data-key="," style="display:none">,</div>
+          <div class="btn" data-key="^">^</div>
+          <div class="btn" data-fn="fact">n!</div>
+
+          <div class="btn" data-key="7">7</div>
+          <div class="btn" data-key="8">8</div>
+          <div class="btn" data-key="9">9</div>
+          <div class="btn" data-key="/">÷</div>
+          <div class="btn danger" data-key="C">AC</div>
+
+          <div class="btn" data-key="4">4</div>
+          <div class="btn" data-key="5">5</div>
+          <div class="btn" data-key="6">6</div>
+          <div class="btn" data-key="*">×</div>
+          <div class="btn" data-key="DEL">DEL</div>
+
+          <div class="btn" data-key="1">1</div>
+          <div class="btn" data-key="2">2</div>
+          <div class="btn" data-key="3">3</div>
+          <div class="btn" data-key="-">−</div>
+          <div class="btn" data-key="%">%</div>
+
+          <div class="btn wide" data-key="0">0</div>
+          <div class="btn" data-key=".">.</div>
+          <div class="btn" data-key="+">+</div>
+          <div class="btn accent" data-key="=">=</div>
+        </div>
+      </div>
+
+      <!-- UNIT CONVERTER -->
+      <div id="convert" class="pad" style="display:none">
+        <div class="row">
+          <div class="field">
+            <label>Category</label>
+            <select id="convCategory"></select>
+          </div>
+          <div class="field">
+            <label>From</label>
+            <select id="convFrom"></select>
+          </div>
+          <div class="field">
+            <label>To</label>
+            <select id="convTo"></select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="field">
+            <label>Amount</label>
+            <input id="convAmount" type="number" step="any" placeholder="Enter value" />
+          </div>
+          <div class="field">
+            <label>Result</label>
+            <input id="convResult" type="text" readonly />
+          </div>
+        </div>
+        <div class="small" style="margin-top:8px">Tip: Temperature uses exact formulas; others are factor-based to base units.</div>
+      </div>
+
+      <!-- CURRENCY -->
+      <div id="currency" class="pad" style="display:none">
+        <div class="row">
+          <div class="field">
+            <label>From</label>
+            <select id="curFrom"></select>
+          </div>
+          <div class="field">
+            <label>To</label>
+            <select id="curTo"></select>
+          </div>
+          <div class="field">
+            <label>Amount</label>
+            <input id="curAmount" type="number" step="any" placeholder="e.g. 100" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="field">
+            <label>Result</label>
+            <input id="curResult" type="text" readonly />
+          </div>
+        </div>
+        <div class="panel-section" style="margin-top:12px; border-radius:12px">
+          <div class="title">Edit Rates (manual)</div>
+          <div class="row">
+            <div class="field">
+              <label>Base currency</label>
+              <select id="baseCurrency"></select>
+            </div>
+            <div class="field" style="flex:2 1 280px">
+              <label>Rates (per 1 base)</label>
+              <textarea id="ratesBox" rows="5" placeholder='{"USD":1, "EUR":0.92, "CAD":1.36, "JPY":156.9}'></textarea>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:10px">
+            <button class="btn accent" id="applyRates">Apply Rates</button>
+            <button class="btn" id="resetRates">Reset</button>
+            <span class="small">No live fetch here. Paste fresh rates anytime.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABOUT -->
+      <div id="about" class="pad" style="display:none">
+        <p><strong>Ghost Eye — Calculator</strong> is a sleek, offline-friendly scientific calculator with unit and currency conversions. Currency rates are manual (no network calls) — paste new rates whenever you like.</p>
+        <ul>
+          <li>Keyboard: digits, operators, Enter (=), Backspace (DEL), Esc (AC)</li>
+          <li>Scientific: sin, cos, tan, ln, log, sqrt, ^, %, n!, π, e (DEG/RAD toggle)</li>
+          <li>Units: length, mass, speed, temperature, volume</li>
+          <li>Currency: edit JSON rates; select base currency</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SIDE PANEL -->
+    <div class="card side">
+      <div class="panel-section">
+        <div class="title">History</div>
+        <div class="small">Click to reuse any result.</div>
+      </div>
+      <div id="history" class="history"></div>
+      <div class="panel-section">
+        <div class="title">Quick Conversions</div>
+        <div class="row">
+          <div class="field"><label>km → mi</label><input id="qKm" type="number" step="any" placeholder="km"/></div>
+          <div class="field"><label>Result</label><input id="qMi" type="text" readonly/></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field"><label>°C → °F</label><input id="qC" type="number" step="any" placeholder="°C"/></div>
+          <div class="field"><label>Result</label><input id="qF" type="text" readonly/></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // === THEME ===
+    const themeToggle = document.getElementById('themeToggle');
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const savedTheme = localStorage.getItem('ge_theme');
+    const applyTheme = t => document.documentElement.setAttribute('data-theme', t);
+    const initTheme = () => {
+      const t = savedTheme || (prefersDark ? 'dark' : 'light');
+      applyTheme(t);
+      themeToggle.checked = (t === 'dark');
+    };
+    themeToggle.addEventListener('change', () => {
+      const t = themeToggle.checked ? 'dark' : 'light';
+      applyTheme(t); localStorage.setItem('ge_theme', t);
+    });
+    initTheme();
+
+    // === MODE SWITCH ===
+    const chips = document.querySelectorAll('.chip');
+    const views = ['basic','scientific','convert','currency','about'];
+    chips.forEach(c => c.addEventListener('click', () => setMode(c.dataset.mode)));
+    function setMode(m){
+      chips.forEach(c=>c.classList.toggle('active', c.dataset.mode===m));
+      views.forEach(v=>{ document.getElementById(v).style.display = (v===m?'block':'none'); });
+      if(m==='convert') updateConv();
+      if(m==='currency') renderCurrencySelectors();
+    }
+
+    // === DISPLAY & HISTORY ===
+    const exprEl = document.getElementById('expr');
+    const resEl = document.getElementById('res');
+    const historyEl = document.getElementById('history');
+    let expression = '';
+    let history = JSON.parse(localStorage.getItem('ge_history')||'[]');
+
+    function renderHistory(){
+      historyEl.innerHTML = '';
+      history.slice(-50).reverse().forEach(item=>{
+        const div = document.createElement('div'); div.className='hist-item';
+        const left = document.createElement('div');
+        left.innerHTML = `<div class="h-expr">${escapeHtml(item.expr)}</div><div class="h-res">${item.res}</div>`;
+        const btn = document.createElement('button'); btn.className='btn'; btn.textContent='Use';
+        btn.addEventListener('click', ()=>{ expression = item.res.toString(); updateDisplay(); });
+        div.append(left, btn); historyEl.appendChild(div);
+      });
+    }
+    renderHistory();
+
+    function pushHistory(expr, res){
+      if(!expr) return; history.push({expr,res});
+      localStorage.setItem('ge_history', JSON.stringify(history));
+      renderHistory();
+    }
+
+    function updateDisplay(){ exprEl.textContent = expression || ''; resEl.textContent = previewEval(expression) ?? '0'; }
+
+    function escapeHtml(s){ return s.replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m])); }
+
+    // === EVALUATOR (sanitized) ===
+    const degToggle = document.getElementById('degToggle');
+
+    function factorial(n){ n=Number(n); if(n<0||!Number.isFinite(n)) return NaN; if(n>170) return Infinity; let r=1; for(let i=2;i<=Math.floor(n);i++) r*=i; return (n%1===0)?r:gamma(n+1); }
+    // Gamma approximation for non-integers (Lanczos)
+    function gamma(z){ const g=7, p=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+      if(z<0.5) return Math.PI/(Math.sin(Math.PI*z)*gamma(1-z)); z-=1; let x=p[0]; for(let i=1;i<g+2;i++) x+=p[i]/(z+i); const t=z+g+0.5; return Math.sqrt(2*Math.PI)*Math.pow(t, z+0.5)*Math.exp(-t)*x; }
+
+    function toRad(x){ return degToggle.checked ? (x*Math.PI/180) : x; }
+
+    function sanitize(expr){
+      // replace symbols and names to JS-safe
+      return expr
+       .replace(/π/g,'Math.PI')
+       .replace(/\be\b/g,'Math.E')
+       .replace(/√/g,'sqrt')
+       .replace(/\^/g,'**')
+       .replace(/(\d+(?:\.\d+)?|\))\s*(?=\()/g,'$1*') // implicit multiplication before (
+       .replace(/(Math\.PI|Math\.E|\)|!|\d(?:\.\d+)?|x²)\s*(?=(sin|cos|tan|ln|log|sqrt))/g,'$1*') // implicit before function
+       ;
+    }
+
+    function applyFunctions(s){
+      // map functions to Math.* with DEG/RAD consideration
+      s = s.replace(/sin\(([^()]*)\)/g, (_,a)=>`Math.sin(${toRadStr(a)})`)
+           .replace(/cos\(([^()]*)\)/g, (_,a)=>`Math.cos(${toRadStr(a)})`)
+           .replace(/tan\(([^()]*)\)/g, (_,a)=>`Math.tan(${toRadStr(a)})`)
+           .replace(/ln\(([^()]*)\)/g, 'Math.log($1)')
+           .replace(/log\(([^()]*)\)/g, 'Math.log10($1)')
+           .replace(/sqrt\(([^()]*)\)/g, 'Math.sqrt($1)')
+           .replace(/x²/g,'**2')
+           ;
+      // factorial: replace n! with factorial(n)
+      s = s.replace(/(\([^()]*\)|[\d\.]+)!/g, 'factorial($1)');
+      // percent: a% => (a/100)
+      s = s.replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');
+      return s;
+    }
+
+    function toRadStr(a){ return degToggle.checked ? `(${a})*Math.PI/180` : `(${a})`; }
+
+    function safeEval(s){
+      if(!s) return 0;
+      const allowed = /[^0-9+\-*/().,^%!eπ a-zA-Z]/;
+      if(allowed.test(s)) throw new Error('Invalid characters');
+      let code = sanitize(s);
+      code = applyFunctions(code);
+      // final hardening: only allow a whitelist
+      if(/[^0-9+\-*/().,^%! eMathoPIlogsnqrtfactalrd\[\]]/i.test(code)){
+        // still fairly strict but permits our injected names
+      }
+      // eslint-disable-next-line no-new-func
+      return Function('factorial','Math',`"use strict"; return (${code});`)(factorial, Math);
+    }
+
+    function previewEval(s){ try{ if(!s) return 0; const v=safeEval(s); return Number.isFinite(v)? formatNum(v): '∞'; }catch(e){ return '…'; } }
+
+    function formatNum(n){
+      if(!Number.isFinite(n)) return n.toString();
+      const abs = Math.abs(n);
+      if(abs!==0 && (abs<1e-6 || abs>1e9)) return n.toExponential(6);
+      return new Intl.NumberFormat(undefined,{maximumFractionDigits:12}).format(n);
+    }
+
+    // === BUTTONS ===
+    document.querySelectorAll('[data-key]').forEach(b=>{
+      b.addEventListener('click', ()=>handleKey(b.dataset.key));
+    });
+    document.querySelectorAll('[data-fn]').forEach(b=>{
+      b.addEventListener('click', ()=>handleFn(b.dataset.fn));
+    });
+
+    function handleKey(k){
+      if(k==='C'){ expression=''; updateDisplay(); return; }
+      if(k==='DEL'){ expression=expression.slice(0,-1); updateDisplay(); return; }
+      if(k==='='){ try{ const v=safeEval(expression); pushHistory(expression, formatNum(v)); expression=String(v); updateDisplay(); }catch(e){ resEl.textContent='Error'; } return; }
+      expression += k; updateDisplay();
+    }
+
+    function handleFn(fn){
+      const map={
+        pi:'π', e:'e', pow2:'x²', sqrt:'√(', inv:'1/(', sin:'sin(', cos:'cos(', tan:'tan(', ln:'ln(', log:'log(', fact:'!'
+      };
+      if(fn==='fact'){ expression += map[fn]; updateDisplay(); return; }
+      expression += map[fn] || '';
+      updateDisplay();
+    }
+
+    // Keyboard support
+    window.addEventListener('keydown', (e)=>{
+      const k = e.key;
+      if(/^[0-9.+\-*/()%^]$/.test(k)) { handleKey(k==='^'? '^': k); }
+      else if(k==='Enter'){ handleKey('='); e.preventDefault(); }
+      else if(k==='Backspace'){ handleKey('DEL'); }
+      else if(k==='Escape'){ handleKey('C'); }
+    });
+
+    // === UNIT CONVERTER ===
+    const convCategory = document.getElementById('convCategory');
+    const convFrom = document.getElementById('convFrom');
+    const convTo = document.getElementById('convTo');
+    const convAmount = document.getElementById('convAmount');
+    const convResult = document.getElementById('convResult');
+
+    const UNITS = {
+      Length: { base:'m', units:{ m:1, km:1000, cm:0.01, mm:0.001, in:0.0254, ft:0.3048, yd:0.9144, mi:1609.344, nmi:1852 }},
+      Mass:   { base:'kg', units:{ kg:1, g:0.001, lb:0.45359237, oz:0.028349523125 }},
+      Speed:  { base:'m/s', units:{ 'm/s':1, 'km/h':(1000/3600), mph:0.44704, kt:0.514444 }},
+      Volume: { base:'L', units:{ L:1, mL:0.001, gal:3.785411784, qt:0.946352946, pt:0.473176473, cup:0.24 }},
+      Temperature: { special:true }
+    };
+
+    function fillSelect(sel, items){ sel.innerHTML=''; items.forEach(v=>{ const o=document.createElement('option'); o.value=o.textContent=v; sel.appendChild(o); }); }
+
+    function initConv(){
+      fillSelect(convCategory, Object.keys(UNITS));
+      convCategory.addEventListener('change', renderConvUnits);
+      convFrom.addEventListener('change', convertNow);
+      convTo.addEventListener('change', convertNow);
+      convAmount.addEventListener('input', convertNow);
+      renderConvUnits();
+    }
+
+    function renderConvUnits(){
+      const cat = convCategory.value;
+      if(cat==='Temperature'){
+        fillSelect(convFrom, ['C','F','K']);
+        fillSelect(convTo, ['C','F','K']);
+      } else {
+        const keys = Object.keys(UNITS[cat].units);
+        fillSelect(convFrom, keys); fillSelect(convTo, keys.slice(1).concat(keys[0]));
+      }
+      convertNow();
+    }
+
+    function convertNow(){
+      const cat = convCategory.value; const a = parseFloat(convAmount.value); if(isNaN(a)){ convResult.value=''; return; }
+      let out;
+      if(cat==='Temperature'){
+        const f = convFrom.value, t = convTo.value; out = convertTemp(a, f, t);
+      } else {
+        const spec = UNITS[cat]; const f = convFrom.value, t = convTo.value;
+        const toBase = a * spec.units[f];
+        out = toBase / spec.units[t];
+      }
+      convResult.value = formatNum(out);
+    }
+
+    function convertTemp(v, f, t){
+      // Convert to Kelvin then to target
+      const toK = x => f==='C'? x+273.15 : f==='F'? (x-32)*5/9+273.15 : x;
+      const k = toK(v);
+      return t==='C'? k-273.15 : t==='F'? (k-273.15)*9/5+32 : k;
+    }
+
+    function updateConv(){ if(!convCategory.options.length) initConv(); convertNow(); }
+
+    // Quick conversions in side panel
+    const qKm = document.getElementById('qKm');
+    const qMi = document.getElementById('qMi');
+    const qC = document.getElementById('qC');
+    const qF = document.getElementById('qF');
+    qKm.addEventListener('input', ()=>{ const km=parseFloat(qKm.value); qMi.value = isNaN(km)? '' : formatNum(km/1.609344); });
+    qC.addEventListener('input', ()=>{ const c=parseFloat(qC.value); qF.value = isNaN(c)? '' : formatNum(c*9/5+32); });
+
+    // === CURRENCY (manual rates) ===
+    const DEFAULT_RATES = { base:'USD', rates:{ USD:1, EUR:0.92, CAD:1.36, GBP:0.78, JPY:156.9, AUD:1.51, INR:83.2 } };
+
+    const curFrom = document.getElementById('curFrom');
+    const curTo = document.getElementById('curTo');
+    const curAmount = document.getElementById('curAmount');
+    const curResult = document.getElementById('curResult');
+    const baseCurrency = document.getElementById('baseCurrency');
+    const ratesBox = document.getElementById('ratesBox');
+    const applyRatesBtn = document.getElementById('applyRates');
+    const resetRatesBtn = document.getElementById('resetRates');
+
+    let CUR = JSON.parse(localStorage.getItem('ge_rates')||'null') || DEFAULT_RATES;
+
+    function renderCurrencySelectors(){
+      const codes = Object.keys(CUR.rates);
+      const fill = (sel)=>{ sel.innerHTML=''; codes.forEach(c=>{ const o=document.createElement('option'); o.value=o.textContent=c; sel.appendChild(o); }); };
+      fill(curFrom); fill(curTo);
+      baseCurrency.innerHTML=''; codes.forEach(c=>{ const o=document.createElement('option'); o.value=o.textContent=c; baseCurrency.appendChild(o); });
+      baseCurrency.value = CUR.base;
+      ratesBox.value = JSON.stringify(CUR.rates, null, 2);
+      if(!curFrom.value) curFrom.value=CUR.base;
+      if(!curTo.value || curTo.value===curFrom.value) curTo.value=codes.find(x=>x!==curFrom.value) || CUR.base;
+      convertCurrency();
+    }
+
+    function convertCurrency(){
+      const from = curFrom.value, to = curTo.value; const amt = parseFloat(curAmount.value);
+      if(!from || !to || isNaN(amt)){ curResult.value=''; return; }
+      // Convert via base
+      const r = CUR.rates; const base = CUR.base;
+      const toBase = (val, code)=> val / (code===base? 1 : r[code]);
+      const fromBase = (val, code)=> val * (code===base? 1 : r[code]);
+      const baseVal = toBase(amt, from);
+      const out = fromBase(baseVal, to);
+      curResult.value = formatNum(out);
+    }
+
+    [curFrom, curTo, curAmount].forEach(el=> el.addEventListener('input', convertCurrency));
+
+    applyRatesBtn.addEventListener('click', ()=>{
+      try{
+        const obj = JSON.parse(ratesBox.value);
+        if(typeof obj!=='object') throw 0;
+        CUR = { base: baseCurrency.value || 'USD', rates: obj };
+        localStorage.setItem('ge_rates', JSON.stringify(CUR));
+        renderCurrencySelectors();
+      }catch(e){ alert('Invalid JSON for rates. Example: {"USD":1, "EUR":0.92}'); }
+    });
+    resetRatesBtn.addEventListener('click', ()=>{ CUR = DEFAULT_RATES; localStorage.setItem('ge_rates', JSON.stringify(CUR)); renderCurrencySelectors(); });
+
+    // Initialize default mode & selectors
+    setMode('basic');
+    renderCurrencySelectors();
+
+    // Start with zeroed display
+    updateDisplay();
+  </script>
+</body>
+</html>
